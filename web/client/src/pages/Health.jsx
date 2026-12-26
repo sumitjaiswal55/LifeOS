@@ -8,8 +8,6 @@ import {
   Plus,
   Minus,
   Trash2,
-  Flame,
-  TrendingUp,
   CalendarDays,
   Clock,
   Target,

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Wallet, TrendingUp, TrendingDown, PiggyBank,
   Plus, Search, Trash2, ArrowUpRight, ArrowDownRight,
-  Target, CalendarDays, Repeat, X
+  Target, Repeat, X
 } from "lucide-react";
 
 const KEY = "lifeos-finance";
