@@ -1,12 +1,11 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Plus, Target, FolderKanban, CalendarDays, Flag,
   MoreHorizontal, ArrowRight, CheckCircle2, Circle,
   Clock3, Trash2, X, TrendingUp, ChevronDown
 } from "lucide-react";
-
-const STORAGE_KEY = "lifeos-goals-projects";
+import { useLifeOS } from "../context/LifeOSContext";
 
 const initialData = {
   projects: [
@@ -104,14 +103,21 @@ function Modal({ title, onClose, children }) {
 }
 
 export default function Goals() {
-  const [data, setData] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? { ...initialData, ...JSON.parse(saved) } : initialData;
-    } catch {
-      return initialData;
-    }
-  });
+  const {
+    data,
+    createGoal,
+    updateGoal,
+    deleteGoal: removeGoal,
+    createProject,
+    updateProject,
+    deleteProject: removeProject,
+    goalsLoading,
+    goalsSaving,
+    goalsMigrationPending,
+    goalsMigrationStatus,
+    migrateGoalsProjects,
+  } = useLifeOS();
+  const goalsProjects = data?.goalsProjects || initialData;
 
   const [tab, setTab] = useState("Projects");
   const [modal, setModal] = useState(null);
@@ -125,115 +131,107 @@ export default function Goals() {
   const [milestoneInput, setMilestoneInput] = useState("");
   const [editingGoal, setEditingGoal] = useState(null);
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  }, [data]);
-
   const stats = useMemo(() => ({
-    total: data.projects.length,
-    active: data.projects.filter(p => p.status === "In Progress").length,
-    completed: data.projects.filter(p => p.status === "Done").length,
-    goals: data.goals.filter(g => getProgress(g.current, g.target) >= 100).length,
-  }), [data]);
+    total: goalsProjects.projects?.length || 0,
+    active: (goalsProjects.projects || []).filter(p => p.status === "In Progress").length,
+    completed: (goalsProjects.projects || []).filter(p => p.status === "Done").length,
+    goals: (goalsProjects.goals || []).filter(g => getProgress(g.current, g.target) >= 100).length,
+  }), [goalsProjects]);
 
-  const addProject = (e) => {
+  const addProject = async (e) => {
     e.preventDefault();
     if (!projectForm.name.trim()) return;
-
-    setData(prev => ({
-      ...prev,
-      projects: [{
+    try {
+      await createProject({
         ...projectForm,
-        id: crypto.randomUUID(),
         status: "Backlog",
         milestones: [],
         completedMilestones: [],
-      }, ...prev.projects],
-    }));
-    setProjectForm({ name: "", description: "", priority: "Medium", deadline: "" });
-    setModal(null);
+      });
+      setProjectForm({ name: "", description: "", priority: "Medium", deadline: "" });
+      setModal(null);
+    } catch {
+      // The context exposes the save error.
+    }
   };
 
-  const addGoal = (e) => {
+  const addGoal = async (e) => {
     e.preventDefault();
     if (!goalForm.title.trim() || Number(goalForm.target) <= 0) return;
-
-    setData(prev => ({
-      ...prev,
-      goals: [{
+    try {
+      await createGoal({
         ...goalForm,
-        id: crypto.randomUUID(),
         current: Number(goalForm.current),
         target: Number(goalForm.target),
-      }, ...prev.goals],
-    }));
-    setGoalForm({
-      title: "", category: "Career", current: 0,
-      target: 10, unit: "milestones", deadline: "",
-    });
-    setModal(null);
+      });
+      setGoalForm({
+        title: "", category: "Career", current: 0,
+        target: 10, unit: "milestones", deadline: "",
+      });
+      setModal(null);
+    } catch {
+      // The context exposes the save error.
+    }
   };
 
   const moveProject = (id, status) => {
-    setData(prev => ({
-      ...prev,
-      projects: prev.projects.map(p => p.id === id ? { ...p, status } : p),
-    }));
+    updateProject(id, { status }).catch(() => {});
   };
 
   const deleteProject = (id) => {
-    setData(prev => ({
-      ...prev,
-      projects: prev.projects.filter(p => p.id !== id),
-    }));
+    removeProject(id).catch(() => {});
   };
 
   const updateGoalProgress = (id, value) => {
-    setData(prev => ({
-      ...prev,
-      goals: prev.goals.map(g =>
-        g.id === id ? { ...g, current: Math.max(0, Number(value) || 0) } : g
-      ),
-    }));
+    updateGoal(id, { current: Math.max(0, Number(value) || 0) }).catch(() => {});
   };
 
   const deleteGoal = (id) => {
-    setData(prev => ({
-      ...prev,
-      goals: prev.goals.filter(g => g.id !== id),
-    }));
+    removeGoal(id).catch(() => {});
   };
 
   const addMilestone = (projectId) => {
     if (!milestoneInput.trim()) return;
-    setData(prev => ({
-      ...prev,
-      projects: prev.projects.map(p =>
-        p.id === projectId
-          ? { ...p, milestones: [...p.milestones, milestoneInput.trim()] }
-          : p
-      ),
-    }));
+    const project = (goalsProjects.projects || []).find((item) => item.id === projectId);
+    if (!project) return;
+    updateProject(projectId, {
+      milestones: [...(project.milestones || []), milestoneInput.trim()],
+    }).catch(() => {});
     setMilestoneInput("");
     setEditingGoal(null);
   };
 
   const toggleMilestone = (projectId, index) => {
-    setData(prev => ({
-      ...prev,
-      projects: prev.projects.map(p => {
-        if (p.id !== projectId) return p;
-        const completed = p.completedMilestones.includes(index)
-          ? p.completedMilestones.filter(i => i !== index)
-          : [...p.completedMilestones, index];
-        return { ...p, completedMilestones: completed };
-      }),
-    }));
+    const project = (goalsProjects.projects || []).find((item) => item.id === projectId);
+    if (!project) return;
+    const completed = (project.completedMilestones || []).includes(index)
+      ? project.completedMilestones.filter((item) => item !== index)
+      : [...(project.completedMilestones || []), index];
+    updateProject(projectId, { completedMilestones: completed }).catch(() => {});
   };
 
   return (
     <div className="min-h-screen bg-[#F5F1EB] p-5 text-[#24221F] dark:bg-[#242321] dark:text-[#F5F1EB] md:p-8">
       <div className="mx-auto max-w-7xl space-y-7">
+
+        {goalsMigrationPending && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5DED4] bg-white p-4 text-sm dark:border-[#48443D] dark:bg-[#302E2A]">
+            <p>Local Goals & Projects data was found. Import it into this account?</p>
+            <button
+              type="button"
+              disabled={goalsSaving || goalsMigrationStatus === "migrating"}
+              onClick={migrateGoalsProjects}
+              className="rounded-lg bg-[#A88D70] px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+            >
+              {goalsMigrationStatus === "migrating" ? "Importing..." : "Import local data"}
+            </button>
+          </div>
+        )}
+        {(goalsLoading || goalsSaving) && (
+          <p className="text-xs text-[#8B8176]">
+            {goalsSaving ? "Saving..." : "Loading Goals & Projects..."}
+          </p>
+        )}
 
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -292,7 +290,7 @@ export default function Goals() {
         {tab === "Projects" && (
           <div className="grid items-start gap-5 md:grid-cols-3">
             {columns.map(status => {
-              const projects = data.projects.filter(p => p.status === status);
+              const projects = (goalsProjects.projects || []).filter(p => p.status === status);
               return (
                 <section key={status} className="min-w-0">
                   <div className="mb-3 flex items-center justify-between">
@@ -416,7 +414,7 @@ export default function Goals() {
         {/* GOALS */}
         {tab === "Goals" && (
           <div className="grid gap-4 md:grid-cols-2">
-            {data.goals.map(goal => {
+            {(goalsProjects.goals || []).map(goal => {
               const progress = getProgress(goal.current, goal.target);
               return (
                 <article key={goal.id} className={`${panelClass} p-5`}>
@@ -465,7 +463,7 @@ export default function Goals() {
               );
             })}
 
-            {data.goals.length === 0 && (
+            {(goalsProjects.goals || []).length === 0 && (
               <div className={`${panelClass} col-span-full p-10 text-center`}>
                 <Target size={30} className="mx-auto mb-3 text-[#A88D70]" />
                 <p className="font-medium">No goals created yet</p>

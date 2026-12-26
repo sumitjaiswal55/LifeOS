@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import {
   Wallet, TrendingUp, TrendingDown, PiggyBank, Plus, Trash2,
   Search, ArrowUpRight, ArrowDownRight, Target, Repeat,
-  Receipt, X, CalendarDays, ChartNoAxesCombined, CreditCard,
+  Receipt, X, ChartNoAxesCombined,
 } from "lucide-react";
 import { useLifeOS } from "../context/LifeOSContext";
 

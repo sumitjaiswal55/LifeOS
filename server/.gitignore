@@ -1,0 +1,4 @@
+node_modules/
+\n.env\n.DS_Store\ncoverage/\n
+
+.env

@@ -3,15 +3,11 @@ import { useMemo, useState } from "react";
 import {
   Heart,
   Brain,
-  Smile,
-  Meh,
-  Frown,
   Sun,
   Moon,
   Plus,
   Trash2,
   BookOpen,
-  TrendingUp,
   CalendarDays,
   Sparkles,
   Lock,
@@ -35,8 +31,6 @@ const formatDate = (date) =>
     month: "short",
     year: "numeric",
   });
-
-const getInitials = (name) => name?.slice(0, 1)?.toUpperCase() || "?";
 
 export default function Wellness() {
   const { data, updateSection } = useLifeOS();
