@@ -146,7 +146,7 @@ LifeOS is designed around a modular, multi-source data architecture.
 | GitHub API | Development activity integration |
 | AI / LLM APIs | Intelligent insights and recommendations |
 
-## 📁 Project Structure
+## 📁 Project Structure 
 
 ```text
 LifeOS/
@@ -155,7 +155,7 @@ LifeOS/
 │   └──                 # Mobile application
 │
 ├── server/
-│   └──                 # Backend services and APIs
+│   └──                 # Backend services and API's
 │
 ├── web/
 │   └── client/
